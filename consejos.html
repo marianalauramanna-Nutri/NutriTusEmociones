@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consejos de Bienestar Nutricional</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Estilos para centrar el contenido y dar un fondo suave */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Color de fondo suave */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        /* Estilos del contenedor principal */
+        .container {
+            max-width: 600px;
+            width: 100%;
+            background-color: #ffffff;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            text-align: center;
+        }
+        /* Estilos para el cuadro de la funcionalidad LLM */
+        .llm-feature-section {
+            background-color: #f9fafb; /* Fondo ligeramente gris */
+            border: 1px solid #e5e7eb;
+        }
+        /* Estilos para el botón */
+        #generateAdviceBtn {
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="llm-feature-section mt-8 p-6 bg-gray-50 rounded-lg shadow-inner">
+            <h2 class="text-xl font-bold text-gray-700 mb-4">✨ Consejos de Bienestar Nutricional ✨</h2>
+            <textarea id="userMoodInput" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent" rows="3" placeholder="Describe tu estado de ánimo (ej. 'me siento estresado') o qué ingredientes tienes (ej. 'tengo espinacas y salmón')."></textarea>
+            <button id="generateAdviceBtn" class="mt-4 px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition ease-in-out duration-150">
+                Obtener Consejo Nutricional ✨
+            </button>
+            <div id="loadingIndicator" class="mt-4 text-gray-600 hidden">Cargando...</div>
+            <div id="llmResponse" class="mt-4 p-4 bg-white border border-gray-200 rounded-md text-gray-700 text-left">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        // Script para la funcionalidad LLM (sin cambios)
+        document.addEventListener('DOMContentLoaded', () => {
+            const generateAdviceBtn = document.getElementById('generateAdviceBtn');
+            const userMoodInput = document.getElementById('userMoodInput');
+            const llmResponseDiv = document.getElementById('llmResponse');
+            const loadingIndicator = document.getElementById('loadingIndicator');
+
+            generateAdviceBtn.addEventListener('click', async () => {
+                const userPrompt = userMoodInput.value.trim();
+                if (!userPrompt) {
+                    llmResponseDiv.innerHTML = '<p class="text-red-500">Por favor, escribe algo para obtener un consejo.</p>';
+                    return;
+                }
+
+                loadingIndicator.classList.remove('hidden');
+                llmResponseDiv.innerHTML = ''; // Limpiar la respuesta anterior
+
+                try {
+                    let chatHistory = [];
+                    // Construcción del prompt para el LLM, incluyendo el contexto del documento
+                    const fullPrompt = `Basado en el siguiente estado de ánimo o ingredientes, sugiere un alimento o una receta sencilla que pueda contribuir al bienestar mental, considerando los principios de nutrición mencionados en el documento (Omega-3, fibra, antioxidantes, vitaminas B/D, minerales, triptófano). Sé conciso y práctico.
+                    Entrada del usuario: "${userPrompt}"
+                    Ejemplo de respuesta: "Para tu estrés, una ensalada de salmón con espinacas y nueces es ideal por sus Omega-3 y antioxidantes."
+                    O: "Si tienes plátanos, un batido con plátano y leche es bueno por el triptófano."
+                    Respuesta:`;
+
+                    chatHistory.push({ role: "user", parts: [{ text: fullPrompt }] });
+                    const payload = { contents: chatHistory };
+                    const apiKey = ""; // La clave API será proporcionada por el entorno de Canvas
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+
+                    // Realizar la llamada a la API de Gemini
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    const result = await response.json();
+
+                    // Procesar y mostrar la respuesta del LLM
+                    if (result.candidates && result.candidates.length > 0 &&
+                        result.candidates[0].content && result.candidates[0].content.parts &&
+                        result.candidates[0].content.parts.length > 0) {
+                        const text = result.candidates[0].content.parts[0].text;
+                        llmResponseDiv.innerHTML = `<p>${text}</p>`;
+                    } else {
+                        llmResponseDiv.innerHTML = '<p class="text-red-500">No se pudo obtener una respuesta. Inténtalo de nuevo.</p>';
+                    }
+                } catch (error) {
+                    console.error('Error al llamar a la API de Gemini:', error);
+                    llmResponseDiv.innerHTML = '<p class="text-red-500">Ocurrió un error al procesar tu solicitud. Por favor, inténtalo de nuevo más tarde.</p>';
+                } finally {
+                    loadingIndicator.classList.add('hidden'); // Ocultar el indicador de carga
+                }
+            });
+        });
+    </script>
+</body>
+</html>
